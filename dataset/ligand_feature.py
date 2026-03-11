@@ -431,8 +431,9 @@ def get_ligand_feature(mol):
         (u_ring, v_ring), _ = dense_to_sparse(adj_ring)
         edge_index_new = torch.stack([u_ring, v_ring], dim=0)
         edge_index = torch.cat([edge_index, edge_index_new], dim=1)
-        edge_feature_new = torch.zeros((edge_index_new.size(1), 20))
-        edge_feature_new[:, [4, 5, 18]] = 1
+        edge_feature_dim = edge_feature.size(1)
+        edge_feature_new = torch.zeros((edge_index_new.size(1), edge_feature_dim))
+        edge_feature_new[:, [4, 5, min(18, edge_feature_dim-1)]] = 1
         edge_feature = torch.cat([edge_feature, edge_feature_new], dim=0)
         l_full_edge_s_new = torch.cat([edge_feature_new[:, :5], torch.pairwise_distance(xyz[edge_index_new[0]], xyz[edge_index_new[1]]).unsqueeze(dim=-1)], dim=-1)
         l_full_edge_s = torch.cat([l_full_edge_s, l_full_edge_s_new], dim=0)
@@ -442,8 +443,9 @@ def get_ligand_feature(mol):
     (u_interaction, v_interaction), _ = dense_to_sparse(adj_interaction)
     edge_index_new = torch.stack([u_interaction, v_interaction], dim=0)
     edge_index = torch.cat([edge_index, edge_index_new], dim=1)
-    edge_feature_new = torch.zeros((edge_index_new.size(1), 20))
-    edge_feature_new[:, [4, 5, 18]] = 1
+    edge_feature_dim = edge_feature.size(1)
+    edge_feature_new = torch.zeros((edge_index_new.size(1), edge_feature_dim))
+    edge_feature_new[:, [4, 5, min(18, edge_feature_dim-1)]] = 1
     edge_feature = torch.cat([edge_feature, edge_feature_new], dim=0)
     interaction_edge_mask = torch.ones((edge_feature.size(0),))
     interaction_edge_mask[-edge_feature_new.size(0):] = 0
@@ -516,8 +518,9 @@ def get_ligand_feature_v1(mol, use_chirality=True):
         frag_edge_index = torch.cat([torch.stack(get_full_connected_edge(i), dim=0) for i in frags], dim=1).long()
         edge_index_new = remove_repeat_edges(new_edge_index=frag_edge_index, refer_edge_index=edge_index, N_atoms=N_atoms)
         edge_index = torch.cat([edge_index, edge_index_new], dim=1)
-        edge_feature_new = torch.zeros((edge_index_new.size(1), 20))
-        edge_feature_new[:, [4, 5, 18]] = 1
+        edge_feature_dim = edge_feature.size(1)
+        edge_feature_new = torch.zeros((edge_index_new.size(1), edge_feature_dim))
+        edge_feature_new[:, [4, 5, min(18, edge_feature_dim-1)]] = 1
         edge_feature = torch.cat([edge_feature, edge_feature_new], dim=0)
         l_full_edge_s_new = torch.cat([edge_feature_new[:, :5], torch.pairwise_distance(xyz[edge_index_new[0]], xyz[edge_index_new[1]]).unsqueeze(dim=-1)], dim=-1)
         l_full_edge_s = torch.cat([l_full_edge_s, l_full_edge_s_new], dim=0)
@@ -526,8 +529,9 @@ def get_ligand_feature_v1(mol, use_chirality=True):
     interaction_edge_index, _ = dense_to_sparse(adj_interaction)
     edge_index_new = remove_repeat_edges(new_edge_index=interaction_edge_index, refer_edge_index=edge_index, N_atoms=N_atoms)
     edge_index = torch.cat([edge_index, edge_index_new], dim=1)
-    edge_feature_new = torch.zeros((edge_index_new.size(1), 20))
-    edge_feature_new[:, [4, 5, 18]] = 1
+    edge_feature_dim = edge_feature.size(1)
+    edge_feature_new = torch.zeros((edge_index_new.size(1), edge_feature_dim))
+    edge_feature_new[:, [4, 5, min(18, edge_feature_dim-1)]] = 1
     edge_feature = torch.cat([edge_feature, edge_feature_new], dim=0)
     interaction_edge_mask = torch.ones((edge_feature.size(0),))
     interaction_edge_mask[-edge_feature_new.size(0):] = 0
