@@ -31,6 +31,7 @@ sys.path.append(os.path.dirname(pwd_dir))
 from utils.fns import Early_stopper, set_random_seed
 from dataset.graph_obj import PDBBindGraphDataset
 from dataset.dataloader_obj import PassNoneDataLoader
+from dataset.feature_adapter import adapt_ligand_features_for_old_model
 from architecture.KarmaDock_architecture import KarmaDock
 from utils.post_processing import correct_pos
 
@@ -120,6 +121,8 @@ for re in range(3):
         for idx, data in enumerate(tqdm(test_dataloader)):
             # to device
             data = data.to(my_device)
+            # adapt ligand features for old model (RDKit version compatibility)
+            data = adapt_ligand_features_for_old_model(data)
             # forward
             egnn_start_time = time.perf_counter()
             pos_pred, mdn_score = model.module.ligand_docking(data, docking=args.docking, scoring=args.scoring, recycle_num=3, dist_threhold=5)

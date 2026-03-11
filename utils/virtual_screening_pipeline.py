@@ -34,6 +34,7 @@ from dataset.graph_obj import *
 from utils.pre_processing import get_pocket_pure
 from utils.fns import Early_stopper, set_random_seed
 from dataset.dataloader_obj import PassNoneDataLoader
+from dataset.feature_adapter import adapt_ligand_features_for_old_model
 argparser = argparse.ArgumentParser()
 argparser.add_argument('--mode', default='vs', help='virtual screening on GPU or generating graph on CPUs')
 argparser.add_argument('--ligand_smi', type=str,
@@ -124,6 +125,8 @@ else:
                 # try:
                 # to device
                 data = data.to(my_device)
+                # RDKit compatibility: compress ligand edge/node features when needed
+                data = adapt_ligand_features_for_old_model(data)
                 batch_size = data['ligand'].batch[-1] + 1
                 # forward
                 pro_node_s, lig_node_s = model.module.encoding(data)
