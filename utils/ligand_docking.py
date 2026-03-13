@@ -63,6 +63,9 @@ def main():
     argparser.add_argument('--correct', type=str,
                         default='True',
                         help='whether correct the predicted binding poses')
+    argparser.add_argument('--use_nvmolkit', type=str,
+                        default='False',
+                        help='whether use nvmolkit acceleration for pose correction')
     argparser.add_argument('--batch_size', type=int,
                         default=64,
                         help='batch size')
@@ -74,6 +77,7 @@ def main():
                         help='the csv file with dataset split')
 
     args = argparser.parse_args()
+    args.use_nvmolkit = args.use_nvmolkit == 'True'
     set_random_seed(args.random_seed)
     test_pdb_ids = [ i.split('.')[0] for i in os.listdir(args.graph_file_dir)]
     # dataset
@@ -94,33 +98,16 @@ def main():
     else:
         my_device = 'cpu'
     # model
-    # model = KarmaDock()
-    # model = nn.DataParallel(model, device_ids=[device_id], output_device=device_id)
-    # model.to(my_device)
+    model = KarmaDock()
+    model = nn.DataParallel(model, device_ids=[device_id], output_device=device_id)
+    model.to(my_device)
     # stoper
     stopper = Early_stopper(model_file=args.model_file,
                             mode='lower', patience=10)
-    # model_name = args.model_file.split('/')[-1].split('_')[1]
-    # print('# load model')
-    # # load existing model
-    # stopper.load_model(model_obj=model, my_device=my_device, strict=False)
-
-    # --- 修改后 ---
-    model = KarmaDock().to(my_device)
-    
-    # 1. 先加载权重（必须在编译前加载，否则可能会有兼容性问题）
-    # 注意：如果权重是用 DataParallel 保存的，load_model 内部可能需要处理 'module.' 前缀
+    model_name = args.model_file.split('/')[-1].split('_')[1]
+    print('# load model')
+    # load existing model
     stopper.load_model(model_obj=model, my_device=my_device, strict=False)
-    
-    # 2. 只有在 CUDA 环境下才编译
-    if torch.cuda.is_available():
-        print("# Optimizing model with torch.compile...")
-        # mode="reduce-overhead" 对 GNN 这种小算子密集的模型非常有效
-        # dynamic=True 是关键，因为分子图的节点数（ligand/protein atoms）是动态变化的
-        # model = torch.compile(model, mode="reduce-overhead", dynamic=True)
-        model = torch.compile(model)
-
-
     # time
     start_time = time.perf_counter()
     total_time = 0
@@ -154,10 +141,12 @@ def main():
                 if args.correct == 'True':
                     data.pos_preds = pos_pred
                     t0 = time.perf_counter()
-                    # poses, ff_t, align_t = correct_pos(data, out_dir=out_dir, out_init=False, out_uncoorected=True, out_corrected=True)
-                    poses, ff_t, align_t = nv_correct_pos(data, out_dir=out_dir, out_init=False, out_uncoorected=True, out_corrected=True, use_gpu=True)
+                    if args.use_nvmolkit == False:
+                        poses, ff_t, align_t = correct_pos(data, out_dir=out_dir, out_init=False, out_uncoorected=True, out_corrected=True)
+                    else:
+                        poses, ff_t, align_t = nv_correct_pos(    data, out_dir=out_dir, out_init=False, out_uncoorected=True, out_corrected=True, use_gpu=True)
                     t1 = time.perf_counter()
-                    print(t1, t1 - t0)
+                    print("This batch has %d protein-ligand complexes, Time: %.2f s, Speed: %.2f complexes/s" % (len(data), t1 - t0, len(data) / (t1 - t0)))
                     ff_time += ff_t
                     align_time += align_t
                     ff_corrected_rmsds.extend([rmsd.rmsd(pos_lis[0], pos_lis[2]) for pos_lis in poses])
